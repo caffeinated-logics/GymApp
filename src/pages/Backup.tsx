@@ -3,7 +3,7 @@ import { CheckCircle2, Download, FileUp, AlertTriangle } from 'lucide-react'
 import { countDays, useWorkouts } from '../lib/store'
 import { downloadBackup, readBackup } from '../lib/backup'
 import { fmt, fromISO } from '../lib/dates'
-import type { Workout } from '../lib/types'
+import type { Template, Workout } from '../lib/types'
 
 const LAST_BACKUP_KEY = 'ironlog.lastBackup'
 
@@ -24,12 +24,13 @@ function dateRange(ws: Workout[]): string {
 interface Pending {
   fileName: string
   workouts: Workout[]
+  templates?: Template[]
   exportedAt?: string
   skipped: number
 }
 
 export default function Backup() {
-  const { workouts, importAll } = useWorkouts()
+  const { workouts, templates, importAll } = useWorkouts()
   const fileInput = useRef<HTMLInputElement>(null)
   const [lastBackup, setLastBackup] = useState(getLastBackup)
   const [pending, setPending] = useState<Pending | null>(null)
@@ -37,7 +38,7 @@ export default function Backup() {
   const [done, setDone] = useState('')
 
   const onExport = () => {
-    downloadBackup(workouts)
+    downloadBackup(workouts, templates)
     const now = new Date().toISOString()
     try {
       localStorage.setItem(LAST_BACKUP_KEY, now)
@@ -66,7 +67,7 @@ export default function Backup() {
     if (!pending) return
     if (mode === 'replace' && workouts.length > 0 && !confirm(`Replace your current ${workouts.length} workouts with the backup?`))
       return
-    importAll(pending.workouts, mode)
+    importAll(pending.workouts, mode, pending.templates)
     setDone(
       mode === 'replace'
         ? `Restored ${pending.workouts.length} workouts.`
@@ -98,6 +99,8 @@ export default function Backup() {
             <dd>{workouts.length} ({countDays(workouts)} gym days)</dd>
             <dt>Range</dt>
             <dd>{dateRange(workouts)}</dd>
+            <dt>Templates</dt>
+            <dd>{templates.length}</dd>
             <dt>Last backup</dt>
             <dd>{lastBackup ? new Date(lastBackup).toLocaleString() : 'Never'}</dd>
           </dl>
@@ -152,6 +155,12 @@ export default function Backup() {
                 </dd>
                 <dt>Range</dt>
                 <dd>{dateRange(pending.workouts)}</dd>
+                {pending.templates && (
+                  <>
+                    <dt>Templates</dt>
+                    <dd>{pending.templates.length}</dd>
+                  </>
+                )}
               </dl>
               <div className="restore-actions">
                 <button className="btn btn-primary" onClick={() => onRestore('replace')}>

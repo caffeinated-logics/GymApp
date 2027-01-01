@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Workout } from './types'
+import type { Exercise, Template, Workout } from './types'
 import { addDays, startOfWeek, toISO } from './dates'
 import { findPRs } from './progress'
 
 const STORAGE_KEY = 'ironlog.workouts.v1'
+const TEMPLATE_KEY = 'ironlog.templates.v1'
 
 export const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -49,8 +50,27 @@ function load(): Workout[] {
   return seed()
 }
 
+function loadTemplates(): Template[] {
+  try {
+    const raw = localStorage.getItem(TEMPLATE_KEY)
+    if (raw) return JSON.parse(raw) as Template[]
+  } catch {
+    /* ignore corrupt storage */
+  }
+  return []
+}
+
+/** Fresh copy of exercises with new ids, so templates and workouts never share objects. */
+export function cloneExercises(exs: Exercise[]): Exercise[] {
+  return exs.map((e) => ({ ...e, id: uid(), setWeights: e.setWeights && [...e.setWeights] }))
+}
+
 interface Store {
   workouts: Workout[]
+  templates: Template[]
+  /** Save a template; one with the same name (ignoring case) is overwritten. */
+  saveTemplate: (name: string, exercises: Exercise[]) => void
+  removeTemplate: (id: string) => void
   get: (id: string) => Workout | undefined
   save: (w: Workout) => void
   remove: (id: string) => void
@@ -59,13 +79,14 @@ interface Store {
   /** Add new workouts and/or remove existing ones in a single update. */
   applyChanges: (add: Workout[], removeIds?: string[]) => void
   /** Restore from backup. 'replace' wipes current data; 'merge' adds/overwrites by id. */
-  importAll: (ws: Workout[], mode: 'replace' | 'merge') => void
+  importAll: (ws: Workout[], mode: 'replace' | 'merge', templates?: Template[]) => void
 }
 
 const Ctx = createContext<Store | null>(null)
 
 export function WorkoutProvider({ children }: { children: ReactNode }) {
   const [workouts, setWorkouts] = useState<Workout[]>(load)
+  const [templates, setTemplates] = useState<Template[]>(loadTemplates)
 
   useEffect(() => {
     try {
@@ -75,10 +96,27 @@ export function WorkoutProvider({ children }: { children: ReactNode }) {
     }
   }, [workouts])
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(TEMPLATE_KEY, JSON.stringify(templates))
+    } catch {
+      /* storage full or unavailable */
+    }
+  }, [templates])
+
   const store = useMemo<Store>(
     () => ({
       workouts: [...workouts].sort((a, b) => b.date.localeCompare(a.date)),
       prKeys: findPRs(workouts),
+      templates,
+      saveTemplate: (name, exercises) =>
+        setTemplates((prev) => {
+          const key = name.trim().toLowerCase()
+          const same = prev.find((t) => t.name.trim().toLowerCase() === key)
+          const next: Template = { id: same?.id ?? uid(), name: name.trim(), exercises: cloneExercises(exercises) }
+          return same ? prev.map((t) => (t === same ? next : t)) : [...prev, next]
+        }),
+      removeTemplate: (id) => setTemplates((prev) => prev.filter((t) => t.id !== id)),
       get: (id) => workouts.find((w) => w.id === id),
       save: (w) =>
         setWorkouts((prev) =>
@@ -87,15 +125,24 @@ export function WorkoutProvider({ children }: { children: ReactNode }) {
       remove: (id) => setWorkouts((prev) => prev.filter((p) => p.id !== id)),
       applyChanges: (add, removeIds = []) =>
         setWorkouts((prev) => [...prev.filter((p) => !removeIds.includes(p.id)), ...add]),
-      importAll: (ws, mode) =>
+      importAll: (ws, mode, ts) => {
         setWorkouts((prev) => {
           if (mode === 'replace') return ws
           const byId = new Map(prev.map((w) => [w.id, w]))
           for (const w of ws) byId.set(w.id, w)
           return [...byId.values()]
-        }),
+        })
+        if (ts) {
+          setTemplates((prev) => {
+            if (mode === 'replace') return ts
+            const byId = new Map(prev.map((t) => [t.id, t]))
+            for (const t of ts) byId.set(t.id, t)
+            return [...byId.values()]
+          })
+        }
+      },
     }),
-    [workouts],
+    [workouts, templates],
   )
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>

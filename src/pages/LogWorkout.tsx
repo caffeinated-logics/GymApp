@@ -1,17 +1,19 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Plus, Save, Trash2, X } from 'lucide-react'
-import { uid, useWorkouts } from '../lib/store'
+import { BookmarkPlus, Plus, RotateCcw, Save, Trash2, X } from 'lucide-react'
+import { cloneExercises, uid, useWorkouts } from '../lib/store'
+import { describeExercise, lastPerformed } from '../lib/autofill'
+import { buildHistories } from '../lib/progress'
 import { toISO } from '../lib/dates'
 import { setWeightList } from '../lib/weights'
-import type { Exercise, Workout } from '../lib/types'
+import type { Exercise, Template, Workout } from '../lib/types'
 
 const blankExercise = (): Exercise => ({ id: uid(), name: '', weight: '', reps: '', sets: '' })
 
 export default function LogWorkout() {
   const { id } = useParams()
   const [params] = useSearchParams()
-  const { get, save, remove } = useWorkouts()
+  const { get, save, remove, workouts, templates, saveTemplate, removeTemplate } = useWorkouts()
   const navigate = useNavigate()
   const existing = id ? get(id) : undefined
 
@@ -24,6 +26,12 @@ export default function LogWorkout() {
         notes: '',
         exercises: [blankExercise()],
       },
+  )
+
+  const [tplMsg, setTplMsg] = useState('')
+  const exerciseNames = useMemo(
+    () => buildHistories(workouts).sort((a, b) => b.sessions - a.sessions).map((h) => h.name),
+    [workouts],
   )
 
   if (id && !existing) {
@@ -46,6 +54,25 @@ export default function LogWorkout() {
     navigate('/week')
   }
 
+  const isBlank = (x: Exercise) => x.sets === '' && !x.reps && !x.weight && !x.setWeights && !x.name.trim()
+
+  const applyTemplate = (t: Template) => {
+    const hasContent = form.exercises.some((x) => !isBlank(x))
+    if (hasContent && !confirm(`Replace the exercises below with the “${t.name}” template?`)) return
+    setForm((f) => ({ ...f, title: f.title.trim() ? f.title : t.name, exercises: cloneExercises(t.exercises) }))
+    setTplMsg('')
+  }
+
+  const onSaveTemplate = () => {
+    const exs = form.exercises.filter((x) => !isBlank(x))
+    if (!form.title.trim() || !exs.length) {
+      setTplMsg('Add a workout name and at least one exercise first.')
+      return
+    }
+    saveTemplate(form.title, exs.map((x) => (x.setWeights ? { ...x, setWeights: setWeightList(x) } : x)))
+    setTplMsg(`Saved “${form.title.trim()}” as a template.`)
+  }
+
   const onDelete = () => {
     if (confirm('Delete this workout?')) {
       remove(form.id)
@@ -61,6 +88,29 @@ export default function LogWorkout() {
           <h1>{existing ? 'Edit workout' : 'Log a workout'}</h1>
         </div>
       </header>
+
+      {!existing && templates.length > 0 && (
+        <section className="card tpl-bar">
+          <span className="tpl-label">Start from a template</span>
+          <div className="chips">
+            {templates.map((t) => (
+              <span key={t.id} className="tpl-chip">
+                <button type="button" onClick={() => applyTemplate(t)} title={`${t.exercises.length} exercises`}>
+                  {t.name}
+                </button>
+                <button
+                  type="button"
+                  className="tpl-x"
+                  aria-label={`Delete template ${t.name}`}
+                  onClick={() => confirm(`Delete the “${t.name}” template?`) && removeTemplate(t.id)}
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
 
       <form className="card form" onSubmit={onSubmit}>
         <div className="form-row">
@@ -79,6 +129,12 @@ export default function LogWorkout() {
           </label>
         </div>
 
+        <datalist id="exercise-names">
+          {exerciseNames.map((n) => (
+            <option key={n} value={n} />
+          ))}
+        </datalist>
+
         <div className="ex-editor">
           <div className="ex-editor-head">
             <span>Exercise</span>
@@ -93,6 +149,8 @@ export default function LogWorkout() {
                 <input
                   aria-label={`Exercise ${i + 1} name`}
                   placeholder="Bench Press"
+                  list="exercise-names"
+                  autoComplete="off"
                   value={ex.name}
                   onChange={(e) => setEx(ex.id, { name: e.target.value })}
                 />
@@ -129,6 +187,28 @@ export default function LogWorkout() {
                   <X size={16} />
                 </button>
               </div>
+
+              {(() => {
+                if (ex.sets !== '' || ex.reps || ex.weight || ex.setWeights) return null
+                const last = lastPerformed(workouts, ex.name, form.id)
+                if (!last) return null
+                return (
+                  <button
+                    type="button"
+                    className="autofill"
+                    onClick={() =>
+                      setEx(ex.id, {
+                        sets: last.sets,
+                        reps: last.reps,
+                        weight: last.weight,
+                        setWeights: last.setWeights && [...last.setWeights],
+                      })
+                    }
+                  >
+                    <RotateCcw size={13} /> Use last time: <strong>{describeExercise(last)}</strong>
+                  </button>
+                )
+              })()}
 
               <label className="per-set-toggle">
                 <input
@@ -189,12 +269,17 @@ export default function LogWorkout() {
           />
         </label>
 
+        {tplMsg && <p className="hint tpl-msg" role="status">{tplMsg}</p>}
+
         <div className="form-actions">
           {existing && (
             <button type="button" className="btn btn-danger" onClick={onDelete}>
               <Trash2 size={16} /> Delete
             </button>
           )}
+          <button type="button" className="btn btn-ghost" onClick={onSaveTemplate}>
+            <BookmarkPlus size={16} /> Save as template
+          </button>
           <span className="spacer" />
           <button type="button" className="btn btn-ghost" onClick={() => navigate(-1)}>
             Cancel

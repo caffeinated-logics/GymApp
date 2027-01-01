@@ -21,3 +21,10 @@ export interface Workout {
   notes: string
   exercises: Exercise[]
 }
+
+/** A reusable set of exercises (with default sets/reps/weights) to start a workout from. */
+export interface Template {
+  id: string
+  name: string
+  exercises: Exercise[]
+}

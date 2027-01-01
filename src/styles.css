@@ -329,3 +329,21 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px
 .icon-btn.sm { width: 22px; height: 22px; border-radius: 6px; }
 .icon-btn:disabled { opacity: 0.4; cursor: default; }
 @media (max-width: 560px) { .tab span { font-size: 0.6rem; } }
+
+/* ---------- Templates & autofill ---------- */
+.tpl-bar { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.9rem 1.1rem; }
+.tpl-label { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.tpl-bar .chips { margin-top: 0; }
+.tpl-chip { display: inline-flex; align-items: stretch; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
+.tpl-chip button { font-size: 0.8rem; font-weight: 600; color: var(--accent); background: none; border: none; padding: 0.35rem 0.7rem; }
+.tpl-chip button:hover { background: rgba(249, 115, 22, 0.18); }
+.tpl-chip .tpl-x { padding: 0.35rem 0.5rem 0.35rem 0.2rem; display: grid; place-items: center; opacity: 0.6; }
+.tpl-chip .tpl-x:hover { opacity: 1; }
+.tpl-msg { margin: 0; }
+.autofill {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.78rem;
+  color: var(--accent); background: var(--accent-soft); border: 1px dashed rgba(249, 115, 22, 0.5);
+  border-radius: 8px; padding: 0.3rem 0.6rem;
+}
+.autofill:hover { background: rgba(249, 115, 22, 0.22); }
+.autofill strong { color: var(--text); font-weight: 600; }
