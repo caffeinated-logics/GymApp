@@ -1,11 +1,12 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { CalendarDays, DatabaseBackup, Dumbbell, History, LayoutDashboard, Plus } from 'lucide-react'
+import { CalendarDays, DatabaseBackup, Dumbbell, History, LayoutDashboard, Plus, TrendingUp } from 'lucide-react'
 
 const links = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/week', label: 'This Week', icon: CalendarDays },
   { to: '/log', label: 'Log Workout', icon: Plus },
   { to: '/history', label: 'History', icon: History },
+  { to: '/progress', label: 'Progress', icon: TrendingUp },
   { to: '/backup', label: 'Backup', icon: DatabaseBackup },
 ]
 

@@ -9,6 +9,7 @@ import WeekView from './pages/WeekView'
 import LogWorkout from './pages/LogWorkout'
 import History from './pages/History'
 import Backup from './pages/Backup'
+import Progress from './pages/Progress'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -21,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="log" element={<LogWorkout />} />
             <Route path="log/:id" element={<LogWorkout />} />
             <Route path="history" element={<History />} />
+            <Route path="progress" element={<Progress />} />
             <Route path="backup" element={<Backup />} />
             <Route path="*" element={<Dashboard />} />
           </Route>

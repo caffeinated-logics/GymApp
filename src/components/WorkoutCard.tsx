@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Copy, Pencil } from 'lucide-react'
+import { Copy, Pencil, Trophy } from 'lucide-react'
+import { useWorkouts } from '../lib/store'
 import type { Workout } from '../lib/types'
 import { fmt, fromISO } from '../lib/dates'
 import CopyWorkoutDialog from './CopyWorkoutDialog'
@@ -8,6 +9,7 @@ import { weightLabel } from '../lib/weights'
 
 export default function WorkoutCard({ workout, showDate = true }: { workout: Workout; showDate?: boolean }) {
   const [copying, setCopying] = useState(false)
+  const { prKeys } = useWorkouts()
   const totalSets = workout.exercises.reduce((n, e) => n + (Number(e.sets) || 0), 0)
   return (
     <article className="card workout">
@@ -42,7 +44,14 @@ export default function WorkoutCard({ workout, showDate = true }: { workout: Wor
             <tbody>
               {workout.exercises.map((e) => (
                 <tr key={e.id}>
-                  <td className="ex-name">{e.name || '—'}</td>
+                  <td className="ex-name">
+                    {e.name || '—'}
+                    {prKeys.has(`${workout.id}:${e.id}`) && (
+                      <span className="pr-badge" title="New personal record">
+                        <Trophy size={11} /> PR
+                      </span>
+                    )}
+                  </td>
                   <td>{e.sets === '' ? '—' : e.sets}</td>
                   <td>{e.reps || '—'}</td>
                   <td title={e.setWeights ? 'Weight for each set' : undefined}>{weightLabel(e) || '—'}</td>

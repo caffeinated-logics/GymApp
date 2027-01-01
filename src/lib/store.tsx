@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Workout } from './types'
 import { addDays, startOfWeek, toISO } from './dates'
+import { findPRs } from './progress'
 
 const STORAGE_KEY = 'ironlog.workouts.v1'
 
@@ -53,6 +54,8 @@ interface Store {
   get: (id: string) => Workout | undefined
   save: (w: Workout) => void
   remove: (id: string) => void
+  /** "workoutId:exerciseId" keys of exercises that set a new personal record. */
+  prKeys: Set<string>
   /** Add new workouts and/or remove existing ones in a single update. */
   applyChanges: (add: Workout[], removeIds?: string[]) => void
   /** Restore from backup. 'replace' wipes current data; 'merge' adds/overwrites by id. */
@@ -75,6 +78,7 @@ export function WorkoutProvider({ children }: { children: ReactNode }) {
   const store = useMemo<Store>(
     () => ({
       workouts: [...workouts].sort((a, b) => b.date.localeCompare(a.date)),
+      prKeys: findPRs(workouts),
       get: (id) => workouts.find((w) => w.id === id),
       save: (w) =>
         setWorkouts((prev) =>
